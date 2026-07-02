@@ -1,0 +1,728 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>穿刺アセスメント支援ツール</title>
+<style>
+  :root{
+    --green:#1F7A54;
+    --green-deep:#155C3F;
+    --green-light:#E7F3EC;
+    --orange:#B8631B;
+    --orange-light:#FBEDE0;
+    --ink:#20241F;
+    --ink-soft:#5B615C;
+    --paper:#FAFAF6;
+    --card:#FFFFFF;
+    --line:#DEE3DD;
+    --danger:#A23A2E;
+    --radius:14px;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:var(--paper);
+    color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic",system-ui,sans-serif;
+    line-height:1.6;
+    -webkit-tap-highlight-color:transparent;
+  }
+  #app{
+    max-width:520px;
+    margin:0 auto;
+    min-height:100vh;
+    display:flex;
+    flex-direction:column;
+    padding-bottom:40px;
+  }
+  header{
+    padding:18px 18px 10px;
+    position:sticky;
+    top:0;
+    background:var(--paper);
+    z-index:5;
+    border-bottom:1px solid var(--line);
+  }
+  .title-row{
+    display:flex;
+    align-items:baseline;
+    justify-content:space-between;
+    gap:8px;
+  }
+  h1{
+    font-size:17px;
+    font-weight:700;
+    margin:0;
+    letter-spacing:.02em;
+  }
+  .subtitle{
+    font-size:11.5px;
+    color:var(--ink-soft);
+    margin:2px 0 12px;
+  }
+  #resetBtn{
+    background:none;
+    border:1px solid var(--line);
+    color:var(--ink-soft);
+    font-size:11px;
+    padding:5px 10px;
+    border-radius:20px;
+    cursor:pointer;
+    white-space:nowrap;
+  }
+  #resetBtn:active{background:var(--line);}
+
+  /* progress rail */
+  #rail{
+    display:flex;
+    gap:0;
+    overflow-x:auto;
+    scrollbar-width:none;
+    padding-bottom:2px;
+  }
+  #rail::-webkit-scrollbar{display:none;}
+  .stage{
+    flex:0 0 auto;
+    display:flex;
+    align-items:center;
+    gap:6px;
+  }
+  .stage .dot{
+    width:9px;height:9px;border-radius:50%;
+    background:var(--line);
+    flex:0 0 auto;
+    transition:background .25s;
+  }
+  .stage .label{
+    font-size:10.5px;
+    color:var(--ink-soft);
+    white-space:nowrap;
+    transition:color .25s, font-weight .25s;
+  }
+  .stage.done .dot{background:var(--green);}
+  .stage.current .dot{background:var(--orange); box-shadow:0 0 0 3px var(--orange-light);}
+  .stage.current .label{color:var(--ink); font-weight:700;}
+  .stage.done .label{color:var(--green-deep);}
+  .connector{
+    width:16px;height:1.5px;background:var(--line);
+    margin:0 2px;
+    flex:0 0 auto;
+  }
+  .connector.done{background:var(--green);}
+
+  main{
+    flex:1;
+    padding:16px 18px 8px;
+  }
+
+  .step-index{
+    font-size:11px;
+    color:var(--ink-soft);
+    margin-bottom:6px;
+    letter-spacing:.03em;
+  }
+
+  .card{
+    background:var(--card);
+    border:1px solid var(--line);
+    border-radius:var(--radius);
+    padding:20px 18px;
+    box-shadow:0 1px 2px rgba(20,30,25,.04);
+    animation:rise .28s ease;
+  }
+  @keyframes rise{
+    from{opacity:0; transform:translateY(6px);}
+    to{opacity:1; transform:translateY(0);}
+  }
+  @media (prefers-reduced-motion: reduce){
+    .card{animation:none;}
+  }
+
+  .q{
+    font-size:18px;
+    font-weight:700;
+    margin:0 0 4px;
+  }
+  .q-sub{
+    font-size:13px;
+    color:var(--ink-soft);
+    margin:0 0 14px;
+  }
+  .note{
+    background:var(--green-light);
+    border-left:3px solid var(--green);
+    padding:10px 12px;
+    border-radius:8px;
+    font-size:13px;
+    margin:0 0 16px;
+    color:var(--green-deep);
+  }
+  .note ul{margin:6px 0 0; padding-left:18px;}
+  .note li{margin-bottom:2px;}
+
+  .options{
+    display:flex;
+    flex-direction:column;
+    gap:10px;
+  }
+  .opt{
+    display:block;
+    width:100%;
+    text-align:left;
+    padding:14px 16px;
+    border-radius:12px;
+    border:1.5px solid var(--line);
+    background:#fff;
+    font-size:15.5px;
+    font-weight:600;
+    color:var(--ink);
+    cursor:pointer;
+    transition:transform .08s, border-color .15s, background .15s;
+    -webkit-appearance:none;
+  }
+  .opt:active{transform:scale(.98);}
+  .opt.yes{border-color:var(--green); color:var(--green-deep);}
+  .opt.yes:active{background:var(--green-light);}
+  .opt.no{border-color:var(--orange); color:#8A4A14;}
+  .opt.no:active{background:var(--orange-light);}
+  .opt .arrow{float:right; opacity:.5;}
+
+  .backBtn{
+    margin-top:14px;
+    background:none;
+    border:none;
+    color:var(--ink-soft);
+    font-size:13px;
+    padding:8px 4px;
+    cursor:pointer;
+  }
+  .backBtn:active{color:var(--ink);}
+
+  .end-card{
+    border-color: var(--green);
+  }
+  .end-card.escalate{border-color:var(--orange);}
+  .end-badge{
+    display:inline-block;
+    font-size:12px;
+    font-weight:700;
+    padding:4px 10px;
+    border-radius:20px;
+    margin-bottom:10px;
+  }
+  .end-badge.success{background:var(--green-light); color:var(--green-deep);}
+  .end-badge.escalate{background:var(--orange-light); color:#8A4A14;}
+
+  fieldset{
+    border:none;
+    padding:0;
+    margin:14px 0 0;
+  }
+  .field{
+    margin-bottom:12px;
+  }
+  .field label{
+    display:block;
+    font-size:12px;
+    color:var(--ink-soft);
+    margin-bottom:4px;
+    font-weight:600;
+  }
+  .field input, .field select{
+    width:100%;
+    padding:10px 12px;
+    border-radius:9px;
+    border:1.5px solid var(--line);
+    font-size:15px;
+    font-family:inherit;
+    background:#fff;
+    color:var(--ink);
+  }
+  .field input:focus, .field select:focus{
+    outline:2px solid var(--green);
+    outline-offset:1px;
+  }
+
+  .memoBox{
+    margin-top:16px;
+  }
+  .memoBox label{
+    display:block;
+    font-size:12px;
+    color:var(--ink-soft);
+    font-weight:600;
+    margin-bottom:6px;
+  }
+  textarea{
+    width:100%;
+    min-height:230px;
+    padding:12px;
+    border-radius:10px;
+    border:1.5px solid var(--line);
+    font-size:13px;
+    font-family:ui-monospace,SFMono-Regular,Menlo,monospace;
+    line-height:1.55;
+    background:#F4F6F3;
+    color:var(--ink);
+    resize:vertical;
+  }
+  .copyRow{
+    display:flex;
+    gap:10px;
+    margin-top:10px;
+  }
+  .btnPrimary, .btnGhost{
+    flex:1;
+    padding:13px 10px;
+    border-radius:10px;
+    font-size:14.5px;
+    font-weight:700;
+    border:none;
+    cursor:pointer;
+    -webkit-appearance:none;
+  }
+  .btnPrimary{background:var(--green); color:#fff;}
+  .btnPrimary:active{background:var(--green-deep);}
+  .btnGhost{background:none; border:1.5px solid var(--line); color:var(--ink);}
+  .btnGhost:active{background:var(--line);}
+  .copied-msg{
+    font-size:12px;
+    color:var(--green-deep);
+    margin-top:6px;
+    height:14px;
+  }
+
+  .disclaimer{
+    font-size:10.5px;
+    color:var(--ink-soft);
+    text-align:center;
+    padding:18px 24px 4px;
+  }
+
+  .history{
+    margin-top:18px;
+    border-top:1px dashed var(--line);
+    padding-top:12px;
+  }
+  .history summary{
+    font-size:12.5px;
+    color:var(--ink-soft);
+    cursor:pointer;
+    font-weight:600;
+  }
+  .history ol{
+    margin:10px 0 0;
+    padding-left:18px;
+    font-size:12.5px;
+    color:var(--ink-soft);
+  }
+  .history li{margin-bottom:4px;}
+  .history b{color:var(--ink);}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="title-row">
+      <div>
+        <h1>穿刺アセスメント支援ツール</h1>
+      </div>
+      <button id="resetBtn" onclick="resetTool()">はじめから</button>
+    </div>
+    <div class="subtitle">抗がん剤投与のための静脈穿刺 判断支援（院内フロー準拠）</div>
+    <div id="rail"></div>
+  </header>
+
+  <main id="main"></main>
+
+  <div class="disclaimer">この結果は判断の補助です。最終判断は院内基準と担当医の指示に従ってください。</div>
+</div>
+
+<script>
+/* ---------------------------------------------------------
+  穿刺アセスメント支援ツール
+  元データ：外来化学療法室 穿刺フロー（視診〜成功／医師報告）
+--------------------------------------------------------- */
+
+const STAGES = [
+  {id:"stage_look",   label:"視診"},
+  {id:"stage_vein",   label:"血管確認"},
+  {id:"stage_assess", label:"血管評価"},
+  {id:"stage_puncture",label:"穿刺実施"},
+  {id:"stage_recover", label:"再評価・交代"},
+  {id:"stage_end",    label:"完了"}
+];
+
+// 各ステップ定義。terminal:true は終了ノード
+const STEPS = {
+
+  S1:{
+    stage:"stage_look",
+    q:"視診し、抗がん剤投与に適切な血管があるか？",
+    memoQ:"視診：適切な血管が視認できるか",
+    options:[
+      {label:"はい（視認できる）", style:"yes", next:"S3"},
+      {label:"いいえ（視認できない）", style:"no", next:"S2"}
+    ]
+  },
+
+  S2:{
+    stage:"stage_vein",
+    q:"血管が視認できる工夫を行う",
+    note:["・温める","・水分摂取を促す","・体位を工夫する","・駆血帯の巻き方が適切か確認する"],
+    q_sub:"工夫を行ったうえで、視認できるようになったか？",
+    memoQ:"静脈怒張の工夫後：視認できるか",
+    options:[
+      {label:"はい（視認できる）", style:"yes", next:"S3"},
+      {label:"いいえ（視認できない）", style:"no", next:"S2b"}
+    ]
+  },
+
+  S2b:{
+    stage:"stage_vein",
+    q:"血管透視装置や超音波エコーの使用を検討し、別の血管を評価する",
+    q_sub:"評価の結果、抗がん剤投与に適切な静脈はあるか？",
+    memoQ:"血管透視装置／エコーでの再評価：適切な静脈があるか",
+    options:[
+      {label:"はい（適切な静脈がある）", style:"yes", next:"S3"},
+      {label:"いいえ（適切な静脈がない）", style:"no", next:"END_ESCALATE"}
+    ]
+  },
+
+  S3:{
+    stage:"stage_vein",
+    q:"触知できるか（弾力は適切か）？",
+    memoQ:"触知：弾力は適切か",
+    options:[
+      {label:"はい（触知でき、弾力も適切）", style:"yes", next:"S4"},
+      {label:"いいえ（触知できない／弾力が不適切）", style:"no", next:"S3b"}
+    ]
+  },
+
+  S3b:{
+    stage:"stage_vein",
+    q:"血管透視装置で評価する",
+    q_sub:"評価の結果、この血管で継続できそうか？",
+    memoQ:"血管透視装置での評価：継続可能か",
+    options:[
+      {label:"はい（継続できそう）", style:"yes", next:"S4"},
+      {label:"いいえ（別の血管が必要）", style:"no", next:"S1"}
+    ]
+  },
+
+  S4:{
+    stage:"stage_assess",
+    q:"直線部分が十分にあるか？",
+    memoQ:"直線部分は十分か",
+    options:[
+      {label:"はい（十分にある）", style:"yes", next:"S5"},
+      {label:"いいえ（不十分）", style:"no", next:"S1"}
+    ]
+  },
+
+  S5:{
+    stage:"stage_assess",
+    q:"深さは適度にあるか？（表在で穿刺可能か）",
+    memoQ:"深さは適度か（表在で穿刺可能か）",
+    options:[
+      {label:"はい（適度・浅い）", style:"yes", next:"S6"},
+      {label:"いいえ（深すぎる／不適）", style:"no", next:"S5b"}
+    ]
+  },
+
+  S5b:{
+    stage:"stage_assess",
+    q:"超音波エコーの使用を検討し、別の血管を評価する",
+    q_sub:"評価の結果、抗がん剤投与に適切な静脈はあるか？",
+    memoQ:"エコーでの再評価：適切な静脈があるか",
+    options:[
+      {label:"はい（適切な静脈がある）", style:"yes", next:"S6"},
+      {label:"いいえ（適切な静脈がない）", style:"no", next:"END_ESCALATE"}
+    ]
+  },
+
+  S6:{
+    stage:"stage_assess",
+    q:"太さは十分か？",
+    q_sub:"目安：2.0〜2.5mm より太い",
+    memoQ:"太さは十分か（目安 >2.0〜2.5mm）",
+    options:[
+      {label:"はい（十分な太さ）", style:"yes", next:"S7"},
+      {label:"いいえ（細い）", style:"no", next:"S1"}
+    ]
+  },
+
+  S7:{
+    stage:"stage_puncture",
+    q:"穿刺部位を決定し、穿刺を実施する",
+    note:[
+      "実施前に確認：",
+      "・患者への説明と同意（不安が強い場合は心理的準備を支援）",
+      "・手指衛生と皮膚消毒、清潔操作の徹底",
+      "・上記アセスメントに基づいた静脈留置針の選択"
+    ],
+    q_sub:"穿刺できたか？",
+    memoQ:"穿刺実施：結果",
+    options:[
+      {label:"成功した", style:"yes", next:"END_SUCCESS"},
+      {label:"穿刺できなかった", style:"no", next:"S8"}
+    ]
+  },
+
+  S8:{
+    stage:"stage_recover",
+    q:"同じ血管の上流を再評価する、または別の血管を評価する",
+    note:["・血管透視装置や超音波の使用を検討","・必要に応じて別のスタッフに相談"],
+    q_sub:"ここまでで穿刺を2回試みたか？",
+    memoQ:"再評価後：2回穿刺を試みたか",
+    options:[
+      {label:"いいえ（もう一度この方針で穿刺を試みる）", style:"yes", next:"S7"},
+      {label:"はい（2回試みても穿刺できない）", style:"no", next:"S9"}
+    ]
+  },
+
+  S9:{
+    stage:"stage_recover",
+    q:"交代・見直しを行う",
+    note:[
+      "・他のスタッフ（Step3取得者）に交代",
+      "・部位の変更",
+      "・血管透視装置や超音波エコーの使用を考慮したより慎重な血管選択",
+      "・デバイスの変更"
+    ],
+    q_sub:"穿刺できたか？",
+    memoQ:"スタッフ交代・見直し後：結果",
+    options:[
+      {label:"成功した", style:"yes", next:"END_SUCCESS"},
+      {label:"穿刺できなかった", style:"no", next:"END_ESCALATE"}
+    ]
+  },
+
+  END_SUCCESS:{
+    stage:"stage_end",
+    terminal:true,
+    kind:"success",
+    q:"穿刺成功",
+    q_sub:"投与前に、逆血・生理食塩水フラッシュ・腫脹／疼痛の有無を確認してください。"
+  },
+
+  END_ESCALATE:{
+    stage:"stage_end",
+    terminal:true,
+    kind:"escalate",
+    q:"担当医に報告し、他のアクセスについて検討してもらう",
+    q_sub:"（ポート、PICC など）"
+  }
+};
+
+let path = ["S1"];       // 訪問したstep idの履歴（分岐やり直しも含む実経路）
+let answers = [];        // {q, a, style} 終了までのQ&A履歴（メモ用・やり直しでリセット）
+
+function currentStepId(){ return path[path.length-1]; }
+
+function renderRail(){
+  const cur = STEPS[currentStepId()];
+  const curStageIdx = STAGES.findIndex(s=>s.id===cur.stage);
+  const rail = document.getElementById("rail");
+  rail.innerHTML = "";
+  STAGES.forEach((s,i)=>{
+    if(i>0){
+      const c = document.createElement("div");
+      c.className = "connector" + (i<=curStageIdx ? " done":"");
+      rail.appendChild(c);
+    }
+    const el = document.createElement("div");
+    let cls = "stage";
+    if(i<curStageIdx) cls += " done";
+    else if(i===curStageIdx) cls += " current";
+    el.className = cls;
+    el.innerHTML = '<span class="dot"></span><span class="label">'+s.label+'</span>';
+    rail.appendChild(el);
+  });
+}
+
+function stepIndexLabel(){
+  // 番号は問診の深さを大まかに示す（分岐名ベース）
+  return "STEP";
+}
+
+function renderMain(){
+  const id = currentStepId();
+  const step = STEPS[id];
+  const main = document.getElementById("main");
+
+  if(step.terminal){
+    renderTerminal(step);
+    renderRail();
+    return;
+  }
+
+  let noteHtml = "";
+  if(step.note){
+    noteHtml = '<div class="note"><ul>' + step.note.map(n=>{
+      // 先頭が「実施前に確認：」等の見出し行はリスト化しない
+      if(n.indexOf("・")===0){ return "<li>"+n.slice(1)+"</li>"; }
+      return "</ul>"+n+"<ul>";
+    }).join("") + '</ul></div>';
+  }
+
+  let subHtml = step.q_sub ? '<p class="q-sub">'+step.q_sub+'</p>' : "";
+
+  const optsHtml = step.options.map(o=>{
+    return '<button class="opt '+o.style+'" onclick="choose(\''+o.next+'\',\''+escapeAttr(step.memoQ)+'\',\''+escapeAttr(o.label)+'\',\''+o.style+'\')">'
+      + o.label + '<span class="arrow">›</span></button>';
+  }).join("");
+
+  const backHtml = path.length>1 ? '<button class="backBtn" onclick="goBack()">← 一つ前の質問に戻る</button>' : "";
+
+  main.innerHTML =
+    '<div class="step-index">'+STAGES.find(s=>s.id===step.stage).label+'</div>'+
+    '<div class="card">'+
+      '<p class="q">'+step.q+'</p>'+
+      noteHtml+
+      subHtml+
+      '<div class="options">'+optsHtml+'</div>'+
+    '</div>'+
+    backHtml;
+
+  renderRail();
+}
+
+function escapeAttr(s){
+  return String(s).replace(/'/g,"&#39;").replace(/"/g,"&quot;");
+}
+function escapeHtml(s){
+  return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+}
+
+function choose(next, memoQ, label, style){
+  answers.push({q:memoQ, a:label, style:style});
+  path.push(next);
+  window.scrollTo({top:0, behavior:"instant" in window ? "instant":"auto"});
+  renderMain();
+}
+
+function goBack(){
+  if(path.length<=1) return;
+  path.pop();
+  if(answers.length>0) answers.pop();
+  renderMain();
+}
+
+function resetTool(){
+  path = ["S1"];
+  answers = [];
+  renderMain();
+}
+
+function nowStr(){
+  const d = new Date();
+  const p = n=>String(n).padStart(2,"0");
+  return d.getFullYear()+"-"+p(d.getMonth()+1)+"-"+p(d.getDate())+" "+p(d.getHours())+":"+p(d.getMinutes());
+}
+
+function renderTerminal(step){
+  const main = document.getElementById("main");
+  const isSuccess = step.kind==="success";
+  const badgeClass = isSuccess ? "success":"escalate";
+  const badgeText = isSuccess ? "穿刺成功":"要・医師報告";
+  const cardClass = isSuccess ? "end-card":"end-card escalate";
+
+  const historyHtml = answers.map((a,i)=>{
+    return "<li><b>"+escapeHtml(a.q)+"</b> → "+escapeHtml(a.a)+"</li>";
+  }).join("");
+
+  main.innerHTML =
+    '<div class="step-index">'+STAGES.find(s=>s.id===step.stage).label+'</div>'+
+    '<div class="card '+cardClass+'">'+
+      '<span class="end-badge '+badgeClass+'">'+badgeText+'</span>'+
+      '<p class="q">'+step.q+'</p>'+
+      (step.q_sub ? '<p class="q-sub">'+step.q_sub+'</p>' : '')+
+
+      '<fieldset id="memoFields">'+
+        '<div class="field"><label>日時</label><input type="text" id="f_datetime" value="'+nowStr()+'"></div>'+
+        '<div class="field"><label>穿刺部位（側・部位）</label><input type="text" id="f_site" placeholder="例：右前腕 橈側皮静脈"></div>'+
+        '<div class="field"><label>使用デバイス</label><input type="text" id="f_device" placeholder="例：22G 静脈留置針"></div>'+
+        '<div class="field"><label>試行回数</label><input type="number" id="f_attempts" min="1" value="1" inputmode="numeric"></div>'+
+      '</fieldset>'+
+
+      '<div class="memoBox">'+
+        '<label>電子カルテ転記用メモ（コピーして貼り付けてください）</label>'+
+        '<textarea id="memoText" readonly></textarea>'+
+        '<div class="copyRow">'+
+          '<button class="btnPrimary" onclick="copyMemo()">メモをコピー</button>'+
+          '<button class="btnGhost" onclick="resetTool()">はじめから</button>'+
+        '</div>'+
+        '<div class="copied-msg" id="copiedMsg"></div>'+
+      '</div>'+
+
+      '<details class="history"><summary>アセスメント経路を見る（'+answers.length+'項目）</summary>'+
+        '<ol>'+historyHtml+'</ol>'+
+      '</details>'+
+
+      '<button class="backBtn" onclick="goBack()">← 一つ前の質問に戻る</button>'+
+    '</div>';
+
+  ["f_datetime","f_site","f_device","f_attempts"].forEach(id=>{
+    document.getElementById(id).addEventListener("input", updateMemo);
+  });
+  updateMemo();
+}
+
+function updateMemo(){
+  const dt = document.getElementById("f_datetime").value;
+  const site = document.getElementById("f_site").value || "（未入力）";
+  const device = document.getElementById("f_device").value || "（未入力）";
+  const attempts = document.getElementById("f_attempts").value || "（未入力）";
+  const step = STEPS[currentStepId()];
+  const resultLine = step.kind==="success" ? "穿刺成功" : "穿刺できず／担当医へ報告し他アクセスを検討";
+
+  let lines = [];
+  lines.push("【穿刺アセスメントメモ】");
+  lines.push("日時："+dt);
+  lines.push("穿刺部位："+site);
+  lines.push("使用デバイス："+device);
+  lines.push("試行回数："+attempts+"回");
+  lines.push("結果："+resultLine);
+  lines.push("");
+  lines.push("アセスメント経路：");
+  answers.forEach((a,i)=>{
+    lines.push((i+1)+". "+a.q+" → "+a.a);
+  });
+
+  document.getElementById("memoText").value = lines.join("\n");
+}
+
+function copyMemo(){
+  const ta = document.getElementById("memoText");
+  const msg = document.getElementById("copiedMsg");
+  const finish = ok=>{
+    msg.textContent = ok ? "コピーしました。" : "コピーできませんでした。テキストを長押しして選択してください。";
+    if(ok) setTimeout(()=>{ msg.textContent=""; }, 2500);
+  };
+  if(navigator.clipboard && window.isSecureContext){
+    navigator.clipboard.writeText(ta.value).then(()=>finish(true)).catch(()=>{
+      fallbackCopy(ta, finish);
+    });
+  } else {
+    fallbackCopy(ta, finish);
+  }
+}
+function fallbackCopy(ta, finish){
+  try{
+    ta.removeAttribute("readonly");
+    ta.focus();
+    ta.select();
+    const ok = document.execCommand("copy");
+    ta.setAttribute("readonly","readonly");
+    finish(ok);
+  }catch(e){
+    finish(false);
+  }
+}
+
+renderMain();
+</script>
+</body>
+</html>
